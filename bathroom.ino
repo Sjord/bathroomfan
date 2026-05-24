@@ -1,26 +1,26 @@
 /**
- * Reconstructed Bathroom Fan Controller (With Overrun Timer)
+ * Reconstructed Bathroom Fan Controller (With Corrected State Variable)
  * Target Hardware: Arduino Uno
  * Sensor Type: Linear Temp Sensors (e.g., TMP36/LM35 variant)
- * * Logic Sequence:
- * 1. While hot water runs (Pipe >= 53°C), turn on the status LED.
- * 2. When hot water stops (Pipe < 50°C), turn off the LED, 
- * turn ON the fan, and run it for a hard-coded 20-minute cycle.
+ * * State Logic:
+ * - Idle: Waiting for hot water. LED Off, Fan Off.
+ * - Hot Water Active: Pipe hits >= 53°C. LED turns ON to indicate detection.
+ * - Overrun Cycle: Pipe cools below 50°C. LED turns OFF, Fan runs for 20 mins.
  */
 
 // Pin Definitions
 const int PIPE_SENSOR_PIN = A0;    // Tracks hot water usage
 const int AMBIENT_SENSOR_PIN = A1; // Tracks casing internal temperature
 const int FAN_RELAY_PIN = 8;       // Physical fan control relay
-const int STATUS_LED_PIN = 13;     // Built-in Arduino LED
+const int STATUS_LED_PIN = 13;     // Hot water detection indicator LED
 
-// Global State Tracking (Found at RAM address 0x0106)
-bool isFanRunning = false;
+// State Machine Flag (Found at RAM address 0x0106)
+bool hotWaterActive = false; 
 
 // Function Declarations
 float readSensor(int pin);
-void handleStatusActive();
-void runFanOverrun();
+void indicateHotWaterDetected();
+void runPostShowerExhaust();
 
 void setup() {
   pinMode(STATUS_LED_PIN, OUTPUT);
@@ -34,48 +34,47 @@ void loop() {
   float pipeTemp = readSensor(PIPE_SENSOR_PIN);
   float ambientTemp = readSensor(AMBIENT_SENSOR_PIN);
 
-  // Check Activation Threshold: Hot water running
+  // Condition A: Hot water usage detected
   if (pipeTemp >= 53.0 && ambientTemp < 50.0) {
-    if (!isFanRunning) {
-      handleStatusActive();
-      isFanRunning = true;
+    if (!hotWaterActive) {
+      indicateHotWaterDetected();
+      hotWaterActive = true; // Lock into the "Active" state
     }
   } 
-  // Check Deactivation Threshold: Pipe cools down, trigger overrun cycle
+  // Condition B: Shower is finished, pipe has cooled down
   else if (pipeTemp < 50.0) {
-    if (isFanRunning) {
-      runFanOverrun();
-      isFanRunning = false;
+    if (hotWaterActive) {
+      runPostShowerExhaust();
+      hotWaterActive = false; // Reset back to the "Idle" state
     }
   }
 }
 
 /**
- * Corresponds to assembly block 0x112
- * Turns on the indicator LED when water is actively hot.
+ * Reconstructed from assembly block 0x112
+ * Lights up the status LED to confirm hot water is actively detected.
  */
-void handleStatusActive() {
+void indicateHotWaterDetected() {
   digitalWrite(STATUS_LED_PIN, HIGH);
 }
 
 /**
- * Corresponds to assembly block 0x11c
- * Turns off the status indicator, activates the fan, and 
- * traps execution in a 20-minute blocking delay loop.
+ * Reconstructed from assembly block 0x11c
+ * Extracted 20-minute blocking overrun loop.
  */
-void runFanOverrun() {
-  digitalWrite(STATUS_LED_PIN, LOW);   // Address 0x11c
-  digitalWrite(FAN_RELAY_PIN, HIGH);   // Address 0x124
+void runPostShowerExhaust() {
+  digitalWrite(STATUS_LED_PIN, LOW);   // Turn off hot water indicator
+  digitalWrite(FAN_RELAY_PIN, HIGH);   // Turn ON the exhaust fan
   
-  // 1,200,000 milliseconds = 20 minutes (Address 0x134)
+  // 1,200,000 ms blocking delay to pull out moisture
   delay(1200000UL); 
   
-  digitalWrite(FAN_RELAY_PIN, LOW);    // Address 0x138
+  digitalWrite(FAN_RELAY_PIN, LOW);    // Turn OFF the exhaust fan
 }
 
 /**
- * Reads an analog pin and converts the raw value to Celsius.
- * Reconstructed from assembly block 0x142.
+ * Reconstructed from assembly block 0x142
+ * Formulates raw ADC voltage into Celsius.
  */
 float readSensor(int pin) {
   int rawReading = analogRead(pin);
