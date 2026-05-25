@@ -65,19 +65,42 @@ void indicateHotWaterDetected() {
 void runPostShowerExhaust() {
   digitalWrite(STATUS_LED_PIN, LOW);   // Turn off hot water indicator
   digitalWrite(FAN_RELAY_PIN, HIGH);   // Turn ON the exhaust fan
-  
+
   // 1,200,000 ms blocking delay to pull out moisture
-  delay(1200000UL); 
-  
+  delay(1200000UL);
+
   digitalWrite(FAN_RELAY_PIN, LOW);    // Turn OFF the exhaust fan
 }
 
 /**
- * Reconstructed from assembly block 0x142
- * Formulates raw ADC voltage into Celsius.
+ * Upgraded readSensor with a 5-sample Median Filter
+ * Eliminates isolated EMI spikes.
  */
 float readSensor(int pin) {
-  int rawReading = analogRead(pin);
-  float temperatureC = (rawReading - 82) * 0.25;
+  const int SAMPLES = 5;
+  int readings[SAMPLES];
+
+  // 1. Take 5 readings with a tiny delay between them
+  for (int i = 0; i < SAMPLES; i++) {
+    readings[i] = analogRead(pin);
+    delayMicroseconds(50); // Give the ADC sample capacitor time to settle
+  }
+
+  // 2. Sort the array (Simple Bubble Sort for 5 elements)
+  for (int i = 0; i < SAMPLES - 1; i++) {
+    for (int j = i + 1; j < SAMPLES; j++) {
+      if (readings[i] > readings[j]) {
+        int temp = readings[i];
+        readings[i] = readings[j];
+        readings[j] = temp;
+      }
+    }
+  }
+
+  // 3. Pick the median (the middle element, index 2)
+  int medianReading = readings[2];
+
+  // 4. Perform original mathematical conversion
+  float temperatureC = (medianReading - 82) * 0.25;
   return temperatureC;
 }
