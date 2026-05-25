@@ -48,6 +48,8 @@ void loop() {
       hotWaterActive = false; // Reset back to the "Idle" state
     }
   }
+
+  delay(100);
 }
 
 /**
@@ -83,7 +85,7 @@ float readSensor(int pin) {
   // 1. Take 5 readings with a tiny delay between them
   for (int i = 0; i < SAMPLES; i++) {
     readings[i] = analogRead(pin);
-    delayMicroseconds(50); // Give the ADC sample capacitor time to settle
+    delay(10); // Give the ADC sample capacitor time to settle
   }
 
   // 2. Sort the array (Simple Bubble Sort for 5 elements)
