@@ -100,7 +100,7 @@ float readSensor(int pin) {
   }
 
   // 3. Pick the median (the middle element, index 2)
-  int medianReading = readings[2];
+  int medianReading = readings[SAMPLES / 2];
 
   // 4. Perform original mathematical conversion
   float temperatureC = (medianReading - 82) * 0.25;
