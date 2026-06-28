@@ -79,7 +79,7 @@ void runPostShowerExhaust() {
  * Eliminates isolated EMI spikes.
  */
 float readSensor(int pin) {
-  const int SAMPLES = 5;
+  const int SAMPLES = 29;
   int readings[SAMPLES];
 
   // 1. Take 5 readings with a tiny delay between them
